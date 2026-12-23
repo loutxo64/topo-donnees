@@ -81,7 +81,12 @@ def acces(cle):
         with urllib.request.urlopen(demande, timeout=60) as reponse:
             jeton = json.loads(reponse.read())["access_token"]
     except urllib.error.HTTPError as erreur:
-        raise SystemExit(f"Météo-France refuse l'identifiant d'application (code {erreur.code})")
+        try:
+            reponse = json.loads(erreur.read())
+            motif = f"{reponse.get('error')} : {reponse.get('error_description')}"
+        except (ValueError, AttributeError):
+            motif = "sans explication"
+        raise SystemExit(f"Météo-France refuse l'identifiant d'application (code {erreur.code}, {motif})")
     print("Identifiant d'application accepté")
     return {"Authorization": f"Bearer {jeton}"}
 
