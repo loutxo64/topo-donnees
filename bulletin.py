@@ -3,6 +3,7 @@
 Usage : METEOFRANCE_API_KEY=... python bulletin.py
 La clé vient du portail des API de Météo-France (API « Données Publiques BRA »). Elle ne doit jamais être écrite ici.
 """
+import base64
 import json
 import os
 import sys
@@ -60,6 +61,27 @@ def lire(xml, attendu):
     }
 
 
+def raison(erreur, cle):
+    """Explique un refus sans rien montrer de la clé : le journal de ce dépôt est public."""
+    try:
+        reponse = json.loads(erreur.read())
+        lignes = [f"Réponse : {reponse.get('code')} {reponse.get('message')}"]
+    except (ValueError, AttributeError):
+        lignes = ["Réponse sans explication"]
+    parties = cle.split(".")
+    if len(parties) != 3:
+        return lignes + ["Le secret n'a pas la forme d'une clé d'API (trois parties séparées par des points)"]
+    try:
+        contenu = json.loads(base64.urlsafe_b64decode(parties[1] + "=" * (-len(parties[1]) % 4)))
+    except ValueError:
+        return lignes + ["Le secret ressemble à une clé, mais il est abîmé : copie incomplète ?"]
+    if "exp" in contenu:
+        lignes.append("Clé expirée" if contenu["exp"] < time.time() else "Clé encore valable")
+    apis = [str(api.get("name")) for api in contenu.get("subscribedAPIs") or []]
+    lignes.append(f"Type : {contenu.get('token_type') or 'non précisé'}, API couvertes : {', '.join(apis) or 'aucune indiquée'}")
+    return lignes
+
+
 def telecharger(numero, cle):
     demande = urllib.request.Request(ADRESSE.format(numero), headers={"apikey": cle, "accept": "application/xml"})
     for essai in range(3):
@@ -68,7 +90,7 @@ def telecharger(numero, cle):
                 return reponse.read()
         except urllib.error.HTTPError as erreur:
             if erreur.code in (401, 403):
-                raise SystemExit(f"Météo-France refuse la clé (code {erreur.code}) : vérifier le secret et l'abonnement.")
+                raise SystemExit("\n".join([f"Météo-France refuse la clé (code {erreur.code})", *raison(erreur, cle)]))
             if essai == 2:
                 raise
         except urllib.error.URLError:
