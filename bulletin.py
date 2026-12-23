@@ -1,0 +1,95 @@
+"""Récupère le bulletin avalanche du jour de chaque massif et le range en JSON dans site/avalanche/.
+
+Usage : METEOFRANCE_API_KEY=... python bulletin.py
+La clé vient du portail des API de Météo-France (API « Données Publiques BRA »). Elle ne doit jamais être écrite ici.
+"""
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.request
+import xml.etree.ElementTree as ET
+
+ADRESSE = "https://public-api.meteofrance.fr/public/DPBRA/v1/massif/BRA?id-massif={}&format=xml"
+
+
+def entier(valeur):
+    """Null si la valeur manque ; -1 veut dire « sans objet » chez Météo-France."""
+    texte = (valeur or "").strip()
+    return int(texte) if texte.isdigit() else None
+
+
+def texte(racine, chemin):
+    contenu = racine.findtext(chemin)
+    return contenu.strip() if contenu and contenu.strip() else None
+
+
+def lire(xml, attendu):
+    """Reprend les champs du bulletin sans rien interpréter : un champ absent reste absent."""
+    racine = ET.fromstring(xml)
+    if racine.get("TYPEBULLETIN") != "BRA" or racine.get("ID") != str(attendu):
+        raise ValueError(f"Bulletin inattendu : {racine.get('TYPEBULLETIN')} {racine.get('ID')}")
+    risque = racine.find("CARTOUCHERISQUE/RISQUE")
+    risque = risque.attrib if risque is not None else {}
+    neige = racine.find("ENNEIGEMENT")
+    return {
+        "massif": racine.get("MASSIF"),
+        "emis": racine.get("DATEBULLETIN"),
+        "valableJusqua": racine.get("DATEVALIDITE"),
+        # Risque de 1 à 5. Deux valeurs quand il change avec l'altitude, et une évolution dans la journée.
+        "risque": {
+            "maximum": entier(risque.get("RISQUEMAXI")),
+            "bas": entier(risque.get("RISQUE1")),
+            "basEvolution": entier(risque.get("EVOLURISQUE1")),
+            "haut": entier(risque.get("RISQUE2")),
+            "hautEvolution": entier(risque.get("EVOLURISQUE2")),
+            "altitude": entier(risque.get("ALTITUDE")),
+            "commentaire": (risque.get("COMMENTAIRE") or "").strip() or None,
+        },
+        "lendemain": texte(racine, "CARTOUCHERISQUE/RisqueJ2"),
+        "resume": texte(racine, "CARTOUCHERISQUE/RESUME"),
+        "stabilite": texte(racine, "STABILITE/TEXTE"),
+        "qualite": texte(racine, "QUALITE/TEXTE"),
+        "enneigement": None if neige is None else {
+            "limiteSud": entier(neige.get("LimiteSud")),
+            "limiteNord": entier(neige.get("LimiteNord")),
+            "niveaux": [{"altitude": entier(n.get("ALTI")), "nord": entier(n.get("N")), "sud": entier(n.get("S"))} for n in neige.findall("NIVEAU")],
+        },
+        "source": "Météo-France",
+    }
+
+
+def telecharger(numero, cle):
+    demande = urllib.request.Request(ADRESSE.format(numero), headers={"apikey": cle, "accept": "application/xml"})
+    for essai in range(3):
+        try:
+            with urllib.request.urlopen(demande, timeout=60) as reponse:
+                return reponse.read()
+        except urllib.error.HTTPError as erreur:
+            if erreur.code in (401, 403):
+                raise SystemExit(f"Météo-France refuse la clé (code {erreur.code}) : vérifier le secret et l'abonnement.")
+            if essai == 2:
+                raise
+        except urllib.error.URLError:
+            if essai == 2:
+                raise
+        time.sleep(10)
+
+
+def main():
+    cle = os.environ.get("METEOFRANCE_API_KEY", "").strip()
+    if not cle:
+        raise SystemExit("Secret METEOFRANCE_API_KEY absent")
+    os.makedirs("site/avalanche", exist_ok=True)
+    with open("massifs.json", encoding="utf-8") as fichier:
+        massifs = json.load(fichier)
+    for nom, numero in massifs.items():
+        bulletin = lire(telecharger(numero, cle), numero)
+        with open(f"site/avalanche/{nom}.json", "w", encoding="utf-8") as fichier:
+            json.dump(bulletin, fichier, ensure_ascii=False, indent=1)
+        print(f"{nom} : risque {bulletin['risque']['maximum']}, valable jusqu'au {bulletin['valableJusqua']}")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

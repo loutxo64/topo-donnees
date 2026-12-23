@@ -1,0 +1,37 @@
+name: Bulletin avalanche
+
+on:
+  schedule:
+    # Le bulletin paraît vers 16 h, de novembre à mai. Second passage au matin en cas de correction.
+    - cron: '40 15 * 1-5,11,12 *'
+    - cron: '20 5 * 1-5,11,12 *'
+  workflow_dispatch:
+
+# Publie sur GitHub Pages sans jamais écrire dans le dépôt.
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 test_bulletin.py
+      # En cas d'échec, rien n'est publié : l'ancien bulletin reste en ligne, avec sa date.
+      - run: python3 bulletin.py
+        env:
+          METEOFRANCE_API_KEY: ${{ secrets.METEOFRANCE_API_KEY }}
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4
