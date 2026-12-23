@@ -1,7 +1,7 @@
 import base64
 import unittest
 
-from bulletin import acces, est_identifiant, lire
+from bulletin import acces, est_identifiant, est_tronquee, lire
 
 
 def essai(nom):
@@ -33,6 +33,9 @@ class Bulletin(unittest.TestCase):
         self.assertTrue(est_identifiant(base64.b64encode(b"client:secret").decode()))
         for autre in ("a.b.c", "pas une cle", base64.b64encode(b"sans separateur").decode()):
             self.assertFalse(est_identifiant(autre))
+        debut = base64.urlsafe_b64encode(b'{"alg":"RS256","typ":"JWT"}').decode().rstrip("=")
+        self.assertTrue(est_tronquee(debut))
+        self.assertFalse(est_identifiant(debut) or est_tronquee(f"{debut}.b.c"))
         self.assertEqual(acces("a.b.c"), {"apikey": "a.b.c"})
 
 

@@ -66,10 +66,19 @@ def lire(xml, attendu):
 def est_identifiant(cle):
     """Identifiant d'application du portail : « client:secret » en base 64."""
     try:
-        client, _, secret = base64.b64decode(cle, validate=True).decode("ascii").partition(":")
+        morceaux = base64.b64decode(cle, validate=True).decode("ascii").split(":")
     except ValueError:
         return False
-    return bool(client and secret)
+    return len(morceaux) == 2 and all(morceaux)
+
+
+def est_tronquee(cle):
+    """Début d'une clé d'API, copié jusqu'au premier point : on y lit l'en-tête, pas la suite."""
+    try:
+        entete = json.loads(base64.urlsafe_b64decode(cle + "=" * (-len(cle) % 4)))
+    except ValueError:
+        return False
+    return isinstance(entete, dict) and "alg" in entete
 
 
 def acces(cle):
@@ -101,7 +110,7 @@ def raison(erreur, cle):
     parties = cle.split(".")
     if len(parties) != 3:
         indices = [nom for nom, vrai in {
-            "identifiant d'application": est_identifiant(cle),
+            "clé coupée au premier point": est_tronquee(cle),
             "espaces ou retours à la ligne": any(c.isspace() for c in cle),
             "guillemets": any(c in cle for c in "\"'"),
             "commande curl": "curl" in cle,
