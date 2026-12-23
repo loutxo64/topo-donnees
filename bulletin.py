@@ -1,7 +1,7 @@
 """Récupère le bulletin avalanche du jour de chaque massif et le range en JSON dans site/avalanche/.
 
 Usage : METEOFRANCE_API_KEY=... python bulletin.py
-La clé vient du portail des API de Météo-France (API « Données Publiques BRA »). Elle ne doit jamais être écrite ici.
+La clé vient du portail des API de Météo-France (API « Données Publiques BRA »). Un identifiant d'application convient aussi. Elle ne doit jamais être écrite ici.
 """
 import base64
 import json
@@ -13,6 +13,8 @@ import urllib.request
 import xml.etree.ElementTree as ET
 
 ADRESSE = "https://public-api.meteofrance.fr/public/DPBRA/v1/massif/BRA?id-massif={}&format=xml"
+
+JETON = "https://portail-api.meteofrance.fr/token"
 
 
 def entier(valeur):
@@ -61,6 +63,29 @@ def lire(xml, attendu):
     }
 
 
+def est_identifiant(cle):
+    """Identifiant d'application du portail : « client:secret » en base 64."""
+    try:
+        client, _, secret = base64.b64decode(cle, validate=True).decode("ascii").partition(":")
+    except ValueError:
+        return False
+    return bool(client and secret)
+
+
+def acces(cle):
+    """En-tête à joindre aux demandes. Un identifiant d'application s'échange contre un jeton d'une heure."""
+    if not est_identifiant(cle):
+        return {"apikey": cle}
+    demande = urllib.request.Request(JETON, data=b"grant_type=client_credentials", headers={"Authorization": f"Basic {cle}"})
+    try:
+        with urllib.request.urlopen(demande, timeout=60) as reponse:
+            jeton = json.loads(reponse.read())["access_token"]
+    except urllib.error.HTTPError as erreur:
+        raise SystemExit(f"Météo-France refuse l'identifiant d'application (code {erreur.code})")
+    print("Identifiant d'application accepté")
+    return {"Authorization": f"Bearer {jeton}"}
+
+
 def raison(erreur, cle):
     """Explique un refus sans rien montrer de la clé : le journal de ce dépôt est public."""
     try:
@@ -70,7 +95,13 @@ def raison(erreur, cle):
         lignes = ["Réponse sans explication"]
     parties = cle.split(".")
     if len(parties) != 3:
-        return lignes + ["Le secret n'a pas la forme d'une clé d'API (trois parties séparées par des points)"]
+        indices = [nom for nom, vrai in {
+            "identifiant d'application": est_identifiant(cle),
+            "espaces ou retours à la ligne": any(c.isspace() for c in cle),
+            "guillemets": any(c in cle for c in "\"'"),
+            "commande curl": "curl" in cle,
+        }.items() if vrai]
+        return lignes + [f"Le secret n'a pas la forme d'une clé d'API. Indices : {', '.join(indices) or 'aucun'}"]
     try:
         contenu = json.loads(base64.urlsafe_b64decode(parties[1] + "=" * (-len(parties[1]) % 4)))
     except ValueError:
@@ -82,8 +113,8 @@ def raison(erreur, cle):
     return lignes
 
 
-def telecharger(numero, cle):
-    demande = urllib.request.Request(ADRESSE.format(numero), headers={"apikey": cle, "accept": "application/xml"})
+def telecharger(numero, cle, entete):
+    demande = urllib.request.Request(ADRESSE.format(numero), headers={**entete, "accept": "application/xml"})
     for essai in range(3):
         try:
             with urllib.request.urlopen(demande, timeout=60) as reponse:
@@ -103,11 +134,12 @@ def main():
     cle = os.environ.get("METEOFRANCE_API_KEY", "").strip()
     if not cle:
         raise SystemExit("Secret METEOFRANCE_API_KEY absent")
+    entete = acces(cle)
     os.makedirs("site/avalanche", exist_ok=True)
     with open("massifs.json", encoding="utf-8") as fichier:
         massifs = json.load(fichier)
     for nom, numero in massifs.items():
-        bulletin = lire(telecharger(numero, cle), numero)
+        bulletin = lire(telecharger(numero, cle, entete), numero)
         with open(f"site/avalanche/{nom}.json", "w", encoding="utf-8") as fichier:
             json.dump(bulletin, fichier, ensure_ascii=False, indent=1)
         print(f"{nom} : risque {bulletin['risque']['maximum']}, valable jusqu'au {bulletin['valableJusqua']}")

@@ -1,6 +1,7 @@
+import base64
 import unittest
 
-from bulletin import lire
+from bulletin import acces, est_identifiant, lire
 
 
 def essai(nom):
@@ -27,6 +28,12 @@ class Bulletin(unittest.TestCase):
     def test_mauvais_massif(self):
         with self.assertRaises(ValueError):
             lire(essai("ossau-2026-12-22"), 16)
+
+    def test_acces(self):
+        self.assertTrue(est_identifiant(base64.b64encode(b"client:secret").decode()))
+        for autre in ("a.b.c", "pas une cle", base64.b64encode(b"sans separateur").decode()):
+            self.assertFalse(est_identifiant(autre))
+        self.assertEqual(acces("a.b.c"), {"apikey": "a.b.c"})
 
 
 if __name__ == "__main__":
