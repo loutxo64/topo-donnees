@@ -26,12 +26,22 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: python3 test_bulletin.py
+      - id: cle
+        run: |
+          if [ -n "$CLE" ]; then echo "presente=oui" >> "$GITHUB_OUTPUT"
+          else echo "::warning::Secret METEOFRANCE_API_KEY absent : rien n'est publié."; fi
+        env:
+          CLE: ${{ secrets.METEOFRANCE_API_KEY }}
       # En cas d'échec, rien n'est publié : l'ancien bulletin reste en ligne, avec sa date.
       - run: python3 bulletin.py
+        if: steps.cle.outputs.presente == 'oui'
         env:
           METEOFRANCE_API_KEY: ${{ secrets.METEOFRANCE_API_KEY }}
       - uses: actions/configure-pages@v5
+        if: steps.cle.outputs.presente == 'oui'
       - uses: actions/upload-pages-artifact@v4
+        if: steps.cle.outputs.presente == 'oui'
         with:
           path: site
       - uses: actions/deploy-pages@v4
+        if: steps.cle.outputs.presente == 'oui'
