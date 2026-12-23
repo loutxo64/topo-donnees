@@ -1,4 +1,4 @@
-name: Bulletin avalanche
+name: Publication
 
 on:
   schedule:
@@ -41,6 +41,9 @@ jobs:
         if: steps.cle.outputs.presente == 'oui'
         env:
           METEOFRANCE_API_KEY: ${{ secrets.METEOFRANCE_API_KEY }}
+      # Chaque publication remplace tout le site : la gouache doit y être à chaque fois.
+      - run: cp -r gouache site/gouache
+        if: steps.cle.outputs.presente == 'oui'
       - uses: actions/configure-pages@v6
         if: steps.cle.outputs.presente == 'oui'
       - uses: actions/upload-pages-artifact@v5
