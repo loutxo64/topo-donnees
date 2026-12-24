@@ -6,7 +6,7 @@ Données ouvertes préparées chaque jour pour Topo, une application personnelle
 | --- | --- | --- | --- |
 | `avalanche/<massif>.json` | Bulletin d'estimation du risque d'avalanche, repris sans interprétation | Météo-France | Chaque jour, de novembre à mai |
 | `neige/<massif>.json` et son image | Neige au sol vue par Sentinel-2, 20 m, dernier passage montrant au moins 30 % du massif | Copernicus Land Monitoring Service | Tous les quelques jours, selon les nuages |
-| `gouache/<massif>/<saison>/{z}/{x}/{y}.webp` | Peinture calculée du massif, tuiles de 512 px, zooms 13 à 15 | IGN (LiDAR HD, BD Forêt, Plan IGN) et Copernicus pour la neige de l'hiver en Ossau ; Mapterhorn hors de France | À la demande |
+| `gouache/<massif>/<saison>/{z}/{x}/{y}.webp` | Peinture calculée du massif, tuiles de 512 px, zooms 13 à 15, et 16 autour du sommet | IGN (LiDAR HD, BD Forêt, Plan IGN) et Copernicus pour la neige de l'hiver en Ossau ; Mapterhorn hors de France | À la demande |
 
 Ces fichiers ne remplacent pas le [bulletin officiel](https://meteofrance.com/meteo-montagne). Chacun porte sa date de validité : au-delà, il ne faut plus s'y fier.
 
