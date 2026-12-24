@@ -48,8 +48,8 @@ jobs:
         env:
           CDSE_S3_KEY: ${{ secrets.CDSE_S3_KEY }}
           CDSE_S3_SECRET: ${{ secrets.CDSE_S3_SECRET }}
-      # Chaque publication remplace tout le site : la gouache doit y être à chaque fois.
-      - run: mkdir -p site && cp -r gouache site/gouache
+      # Chaque publication remplace tout le site : la gouache et l'appli doivent y être à chaque fois.
+      - run: mkdir -p site && cp -r gouache app site/
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
