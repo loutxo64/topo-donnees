@@ -3,10 +3,9 @@ name: Publication
 on:
   schedule:
     # Le bulletin paraît vers 16 h, parfois 17 h, de novembre à mai ; celui de la veille expire à 18 h.
-    # Heures en temps universel : une de moins qu'en France l'hiver, deux de moins l'été.
-    - cron: '40 15 * 1-5,11,12 *'
-    - cron: '25 16 * 1-5,11,12 *'
-    - cron: '10 18 * 1-5,11,12 *'
+    # GitHub retarde ou saute des passages (le 24/12/2026, ceux de 16 h 40 et 17 h 25) : on en demande beaucoup,
+    # et fraicheur.py arrête ceux qui n'ont rien à faire. Heures en temps universel : une de moins qu'en France l'hiver.
+    - cron: '7,22,37,52 15-18 * 1-5,11,12 *'
     # Au matin, en cas de correction.
     - cron: '20 5 * 1-5,11,12 *'
     # L'été, la neige seule : l'image du jour paraît dans l'après-midi.
@@ -24,7 +23,26 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  verifier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      publier: ${{ steps.fraicheur.outputs.publier }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            /*.py
+            /massifs.json
+          sparse-checkout-cone-mode: false
+      - id: fraicheur
+        run: python3 fraicheur.py
+        env:
+          EVENEMENT: ${{ github.event_name }}
+
   publier:
+    needs: verifier
+    if: needs.verifier.outputs.publier == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment:
@@ -35,7 +53,7 @@ jobs:
         with:
           python-version: '3.13'
       - run: pip install --quiet boto3 numpy pillow rasterio
-      - run: python -m unittest test_bulletin test_neige
+      - run: python -m unittest test_bulletin test_neige test_fraicheur
       # Chaque script reprend d'abord ce qui est en ligne : une panne d'un côté n'efface rien et ne bloque pas l'autre.
       - id: avalanche
         run: python bulletin.py
