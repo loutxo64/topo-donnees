@@ -9,6 +9,8 @@ on:
     - cron: '10 18 * 1-5,11,12 *'
     # Au matin, en cas de correction.
     - cron: '20 5 * 1-5,11,12 *'
+    # L'été, la neige seule : l'image du jour paraît dans l'après-midi.
+    - cron: '20 17 * 6-10 *'
   workflow_dispatch:
 
 # Publie sur GitHub Pages sans jamais écrire dans le dépôt.
@@ -24,40 +26,45 @@ concurrency:
 jobs:
   publier:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     environment:
       name: github-pages
     steps:
       - uses: actions/checkout@v7
-      - run: python3 test_bulletin.py
-      - id: cle
-        run: |
-          if [ -n "$CLE" ]; then echo "presente=oui" >> "$GITHUB_OUTPUT"
-          else echo "::warning::Secret METEOFRANCE_API_KEY absent : rien n'est publié."; fi
-        env:
-          CLE: ${{ secrets.METEOFRANCE_API_KEY }}
-      # En cas d'échec, rien n'est publié : l'ancien bulletin reste en ligne, avec sa date.
-      - run: python3 bulletin.py
-        if: steps.cle.outputs.presente == 'oui'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: pip install --quiet boto3 numpy pillow rasterio
+      - run: python -m unittest test_bulletin test_neige
+      # Chaque script reprend d'abord ce qui est en ligne : une panne d'un côté n'efface rien et ne bloque pas l'autre.
+      - id: avalanche
+        run: python bulletin.py
+        continue-on-error: true
         env:
           METEOFRANCE_API_KEY: ${{ secrets.METEOFRANCE_API_KEY }}
+      - id: neige
+        run: python neige.py
+        continue-on-error: true
+        env:
+          CDSE_S3_KEY: ${{ secrets.CDSE_S3_KEY }}
+          CDSE_S3_SECRET: ${{ secrets.CDSE_S3_SECRET }}
       # Chaque publication remplace tout le site : la gouache doit y être à chaque fois.
-      - run: cp -r gouache site/gouache
-        if: steps.cle.outputs.presente == 'oui'
+      - run: mkdir -p site && cp -r gouache site/gouache
       - uses: actions/configure-pages@v6
-        if: steps.cle.outputs.presente == 'oui'
       - uses: actions/upload-pages-artifact@v5
-        if: steps.cle.outputs.presente == 'oui'
         with:
           path: site
       # GitHub met parfois quelques secondes à voir le fichier envoyé (actions/deploy-pages, tickets 451 et 458).
       - run: sleep 20
-        if: steps.cle.outputs.presente == 'oui'
       - uses: actions/deploy-pages@v5
         id: publication
-        if: steps.cle.outputs.presente == 'oui'
         continue-on-error: true
       - run: sleep 60
         if: steps.publication.outcome == 'failure'
       - uses: actions/deploy-pages@v5
         if: steps.publication.outcome == 'failure'
+      # Publié malgré tout, mais une panne doit se voir.
+      - if: steps.avalanche.outcome == 'failure' || steps.neige.outcome == 'failure'
+        run: |
+          echo "::error::Avalanche : ${{ steps.avalanche.outcome }}, neige : ${{ steps.neige.outcome }}"
+          exit 1

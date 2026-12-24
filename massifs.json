@@ -1,4 +1,4 @@
 {
-  "ossau": 65,
-  "pelvoux": 16
+  "ossau": { "avalanche": 65, "zone": [-0.542, 42.768, -0.328, 42.922] },
+  "pelvoux": { "avalanche": 16, "zone": [6.288, 44.823, 6.502, 44.977] }
 }

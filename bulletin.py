@@ -12,6 +12,8 @@ import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
 
+from site_actuel import reprendre
+
 ADRESSE = "https://public-api.meteofrance.fr/public/DPBRA/v1/massif/BRA?id-massif={}&format=xml"
 
 JETON = "https://portail-api.meteofrance.fr/token"
@@ -145,13 +147,18 @@ def telecharger(numero, cle, entete):
 
 
 def main():
+    with open("massifs.json", encoding="utf-8") as fichier:
+        massifs = {nom: fiche["avalanche"] for nom, fiche in json.load(fichier).items()}
+    if 6 <= time.gmtime().tm_mon <= 10:
+        print("Hors saison : Météo-France publie le bulletin de novembre à mai")
+        return
+    for nom in massifs:
+        reprendre(f"avalanche/{nom}.json")
     cle = os.environ.get("METEOFRANCE_API_KEY", "").strip()
     if not cle:
         raise SystemExit("Secret METEOFRANCE_API_KEY absent")
     entete = acces(cle)
     os.makedirs("site/avalanche", exist_ok=True)
-    with open("massifs.json", encoding="utf-8") as fichier:
-        massifs = json.load(fichier)
     for nom, numero in massifs.items():
         bulletin = lire(telecharger(numero, cle, entete), numero)
         with open(f"site/avalanche/{nom}.json", "w", encoding="utf-8") as fichier:
