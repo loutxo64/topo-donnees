@@ -30,6 +30,17 @@ def texte(racine, chemin):
     return contenu.strip() if contenu and contenu.strip() else None
 
 
+def neige_fraiche(racine):
+    """Neige tombée en 24 h, sur les jours passés. L'autre liste du bulletin va jusqu'au lendemain : ce sont des prévisions."""
+    liste = racine.find("BSH/NEIGEFRAICHE")
+    if liste is None:
+        return None
+    return {
+        "altitude": entier(liste.get("ALTITUDESS")),
+        "jours": [{"date": (j.get("DATE") or "")[:10], "min": entier(j.get("SS24Min")), "max": entier(j.get("SS24Max"))} for j in liste.findall("NEIGE24H")],
+    }
+
+
 def lire(xml, attendu):
     """Reprend les champs du bulletin sans rien interpréter : un champ absent reste absent."""
     racine = ET.fromstring(xml)
@@ -61,6 +72,7 @@ def lire(xml, attendu):
             "limiteNord": entier(neige.get("LimiteNord")),
             "niveaux": [{"altitude": entier(n.get("ALTI")), "nord": entier(n.get("N")), "sud": entier(n.get("S"))} for n in neige.findall("NIVEAU")],
         },
+        "neigeFraiche": neige_fraiche(racine),
         "source": "Météo-France",
     }
 
