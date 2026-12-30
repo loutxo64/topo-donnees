@@ -67,7 +67,7 @@ jobs:
   deposer:
     needs: peindre
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 180
     # Un seul dépôt à la fois, tous automatismes confondus : c'est ce qui rend les verrous sûrs.
     concurrency:
       group: depot

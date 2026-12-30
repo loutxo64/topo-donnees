@@ -5,6 +5,7 @@ Chaque tuile est compressée à part, ce qui marque un peu tous les bords, même
 le saut entre deux secteurs est donc comparé à celui des autres bords de tuiles, jamais à l'intérieur d'une tuile.
 """
 import os
+import random
 import sys
 
 import numpy as np
@@ -24,19 +25,19 @@ def saut(a, b):
     return np.abs(a[:, -1] - b[:, 0]).mean() / max(0.5, np.abs(np.diff(a[:, -9:], axis=1)).mean())
 
 
+ORDINAIRES = 400  # assez pour une moyenne sûre, sans tout relire
 entre, dedans = [], []
 places = {(int(x), int(y[:-5])) for x in os.listdir(f"tuiles/{SAISON}/{ZOOM}") for y in os.listdir(f"tuiles/{SAISON}/{ZOOM}/{x}")}
-for x, y in sorted(places):
-    for dx, dy in ((1, 0), (0, 1)):
-        if (x + dx, y + dy) not in places:
-            continue
+bords = [(x, y, dx, dy) for x, y in sorted(places) for dx, dy in ((1, 0), (0, 1)) if (x + dx, y + dy) in places]
+est_couture = lambda bord: (bord[0] + 1 if bord[2] else bord[1] + 1) % PAR_SECTEUR == 0
+ordinaires = [bord for bord in bords if not est_couture(bord)]
+random.seed(1)
+for sortie, choisis in ((entre, filter(est_couture, bords)), (dedans, random.sample(ordinaires, min(ORDINAIRES, len(ordinaires))))):
+    for x, y, dx, dy in choisis:
         a, b = lire(x, y), lire(x + dx, y + dy)
         if dy:
             a, b = a.transpose(1, 0, 2), b.transpose(1, 0, 2)
-        if (x + 1 if dx else y + 1) % PAR_SECTEUR:
-            dedans.append(saut(a, b))
-        else:
-            entre.append(saut(a, b))
+        sortie.append(saut(a, b))
 if not entre:
     print("Aucun secteur voisin à comparer")
     raise SystemExit

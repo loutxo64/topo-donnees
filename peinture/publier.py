@@ -89,9 +89,11 @@ def main():
     lire = lambda cle: r2.get_object(Bucket=depot.STOCKAGE, Key=cle)["Body"].read() if cle in existants else None
     dossier = "depot"
     shutil.rmtree(dossier, ignore_errors=True)
-    shutil.copytree("tuiles", f"{dossier}/gouache")
-    for peinture in sorted(os.listdir("tuiles")):
-        if os.path.exists(f"tuiles/{peinture}/{PRES}"):
+    # Déplacées et non copiées : tous les massifs ensemble pèsent plusieurs Go.
+    os.makedirs(dossier)
+    shutil.move("tuiles", f"{dossier}/gouache")
+    for peinture in sorted(os.listdir(f"{dossier}/gouache")):
+        if os.path.exists(f"{dossier}/gouache/{peinture}/{PRES}"):
             vues_de_loin(dossier, peinture, lire)
     sommaire = resumer(dossier, json.loads(lire(SOMMAIRE) or "{}"))
     with open(f"{dossier}/{SOMMAIRE}", "w", encoding="utf-8") as fichier:
