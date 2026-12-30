@@ -26,3 +26,9 @@ Les données trop lourdes pour GitHub Pages vont dans le stockage Cloudflare R2 
 - `depot.py` est la seule façon d'écrire. Il refuse de dépasser 9 Go (10 gratuits) et 800 000 écritures par mois (1 million gratuit), et n'envoie que ce qui change. Rien ne s'ajoute à la main dans le stockage.
 - `lecture/` est la seule façon de lire. Le stockage reste privé, et l'offre gratuite de Workers s'arrête d'elle-même à 100 000 requêtes par jour, soit 3,1 millions de lectures par mois au plus (10 millions gratuites).
 - `essai_depot.py` vérifie les deux pour de vrai, à chaque changement.
+
+## Massifs, secteurs et peinture
+
+- `fiches.py` écrit `fiches.json` : les 34 massifs et les 153 secteurs d'environ 18 km, tirés des contours officiels de Météo-France (15/02/2024, Licence Ouverte 2.0) et du relief de Mapterhorn. Rien n'est rempli à la main, sauf les accents des noms.
+- `peinture/gouache.py` peint un secteur. Le résultat ne dépend pas du carré peint : deux voisins se touchent sans couture, ce que `peinture/raccord.py` mesure.
+- L'automatisme « Peinture » les lance en parallèle. Il ne dépose encore rien.

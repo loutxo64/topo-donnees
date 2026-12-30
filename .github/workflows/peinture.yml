@@ -1,0 +1,86 @@
+name: Peinture
+
+# Peint des secteurs sur les machines gratuites de GitHub. Ne dépose rien encore : c'est l'essai des raccords.
+on:
+  workflow_dispatch:
+    inputs:
+      secteurs:
+        description: 'Secteurs de fiches.json, séparés par des espaces'
+        default: '848-589 848-590 849-590'
+      saisons:
+        description: 'Saisons, séparées par des espaces'
+        default: 'automne'
+  push:
+    branches: [main]
+    paths: ['peinture/**', '.github/workflows/peinture.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: peinture
+  cancel-in-progress: false
+
+env:
+  SECTEURS: ${{ inputs.secteurs || '848-589 848-590 849-590' }}
+  SAISONS: ${{ inputs.saisons || 'automne' }}
+
+jobs:
+  liste:
+    runs-on: ubuntu-latest
+    outputs:
+      secteurs: ${{ steps.liste.outputs.secteurs }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: pip install --quiet numpy pillow && python -m unittest test_fiches
+      - id: liste
+        run: echo "secteurs=$(jq -cn '$ENV.SECTEURS | split(" ") | map(select(. != ""))')" >> "$GITHUB_OUTPUT"
+
+  peindre:
+    needs: liste
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      # L'IGN sert tout le monde : pas plus de dix machines à la fois.
+      max-parallel: 10
+      matrix:
+        secteur: ${{ fromJSON(needs.liste.outputs.secteurs) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: pip install --quiet -r peinture/requirements.txt
+      - run: |
+          for saison in $SAISONS; do
+            /usr/bin/time -f "%E, %M Ko" python peinture/gouache.py "$SECTEUR" "$saison"
+          done
+        env:
+          SECTEUR: ${{ matrix.secteur }}
+      - uses: actions/upload-artifact@v5
+        with:
+          name: tuiles-${{ matrix.secteur }}
+          path: tuiles
+          retention-days: 3
+          compression-level: 0
+
+  raccords:
+    needs: peindre
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v6
+        with:
+          pattern: tuiles-*
+          path: tuiles
+          merge-multiple: true
+      - run: pip install --quiet numpy pillow
+      - run: for saison in $SAISONS; do python peinture/raccord.py "$saison"; done
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: raccords
+          path: raccord-*.webp
+          retention-days: 3
