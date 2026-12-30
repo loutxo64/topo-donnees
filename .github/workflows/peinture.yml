@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       zones:
-        description: 'Secteurs de fiches.json, ou massifs pour leur cœur fin, séparés par des espaces. « tout » pour tout peindre'
+        description: 'Secteurs de fiches.json, ou massifs pour leur cœur fin, séparés par des espaces. Ou une chaîne entière : pyrenees, alpes'
         required: true
       peintures:
         description: 'Peintures, séparées par des espaces'
@@ -17,6 +17,11 @@ on:
 
 permissions:
   contents: read
+
+# Une vague à la fois : la suivante attend, et l'IGN n'a jamais plus de dix machines à servir.
+concurrency:
+  group: peinture
+  cancel-in-progress: false
 
 env:
   ZONES: ${{ inputs.zones }}
@@ -32,7 +37,9 @@ jobs:
       - run: pip install --quiet boto3 numpy pillow && python -m unittest test_fiches && cd peinture && python -m unittest test_publier
       - id: liste
         run: |
-          if [ "$ZONES" = tout ]; then ZONES=$(jq -r '(.secteurs + (.massifs | keys)) | join(" ")' fiches.json); fi
+          case "$ZONES" in
+            pyrenees|alpes) ZONES=$(jq -r --arg c "$ZONES" '[.massifs | to_entries[] | select(.value.chaine == $c)] | (map(.value.secteurs[]) | unique) + map(.key) | join(" ")' fiches.json) ;;
+          esac
           echo "zones=$(jq -cn --arg z "$ZONES" '$z | split(" ") | map(select(. != ""))')" >> "$GITHUB_OUTPUT"
 
   peindre:
@@ -66,6 +73,8 @@ jobs:
 
   deposer:
     needs: peindre
+    # Un secteur en échec ne retient pas les autres : il se repeint seul ensuite.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 180
     # Un seul dépôt à la fois, tous automatismes confondus : c'est ce qui rend les verrous sûrs.
