@@ -1,0 +1,10 @@
+{
+  // Lecture publique des données de Topo. Voir index.js : c'est le verrou de dépense des lectures.
+  "name": "topo-donnees",
+  "main": "index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "topo-donnees.flamfest.org", "custom_domain": true }],
+  "r2_buckets": [{ "binding": "DONNEES", "bucket_name": "topo-donnees" }]
+}
