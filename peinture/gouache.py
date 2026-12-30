@@ -501,7 +501,8 @@ def opacite():
     return rampe(0, large * fin, dedans - 0.5) * 255
 
 
-# Tuiles de 512 px. Un extrait ne tombe pas forcément juste au zoom 13.
+# Tuiles de 512 px. Qualité 62 : un quart de poids en moins que 74, sans différence visible, et tous les massifs tiennent dans la part gratuite.
+# Un extrait ne tombe pas forcément juste au zoom 13.
 bords = opacite()
 poids, nombre = 0, 0
 for zoom in (16,) if FINESSE == 2 else (15, 14) if "EXTRAIT" in os.environ else (15, 14, 13):
@@ -515,6 +516,6 @@ for zoom in (16,) if FINESSE == 2 else (15, 14) if "EXTRAIT" in os.environ else 
             carre = slice(j * 512, (j + 1) * 512), slice(i * 512, (i + 1) * 512)
             tuile = niveau[carre] if alpha[carre].min() == 255 else np.dstack([niveau[carre], alpha[carre]])
             chemin = f"tuiles/{PEINTURE}/{zoom}/{px + i}/{py + j}.webp"
-            Image.fromarray(tuile).save(chemin, quality=74, method=5)
+            Image.fromarray(tuile).save(chemin, quality=62, method=6)
             poids, nombre = poids + os.path.getsize(chemin), nombre + 1
 print(f"{SECTEUR}-{PEINTURE}, finesse {FINESSE} : {nombre} tuiles, {poids / 1e6:.1f} Mo")
