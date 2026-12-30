@@ -1,4 +1,4 @@
-"""Mesure la couture entre secteurs voisins déjà peints, et en garde une image à regarder.
+"""Mesure la couture entre secteurs voisins déjà peints.
 
 Usage, depuis le dossier de travail : python <dépôt>/peinture/raccord.py <saison> [zoom]
 Chaque tuile est compressée à part, ce qui marque un peu tous les bords, même au milieu d'une peinture :
@@ -24,7 +24,7 @@ def saut(a, b):
     return np.abs(a[:, -1] - b[:, 0]).mean() / max(0.5, np.abs(np.diff(a[:, -9:], axis=1)).mean())
 
 
-entre, dedans, bande = [], [], []
+entre, dedans = [], []
 places = {(int(x), int(y[:-5])) for x in os.listdir(f"tuiles/{SAISON}/{ZOOM}") for y in os.listdir(f"tuiles/{SAISON}/{ZOOM}/{x}")}
 for x, y in sorted(places):
     for dx, dy in ((1, 0), (0, 1)):
@@ -37,11 +37,10 @@ for x, y in sorted(places):
             dedans.append(saut(a, b))
         else:
             entre.append(saut(a, b))
-            bande.append(np.hstack([a[:, -256:], b[:, :256]]))
 if not entre:
-    raise SystemExit("Aucun secteur voisin à comparer")
+    print("Aucun secteur voisin à comparer")
+    raise SystemExit
 rapport = np.mean(entre) / np.mean(dedans)
 print(f"{len(entre)} bords entre secteurs : saut moyen {np.mean(entre):.2f}, contre {np.mean(dedans):.2f} pour {len(dedans)} bords ordinaires. Rapport {rapport:.2f}, au plus {SEUIL}")
-Image.fromarray(np.vstack(bande[:6]).astype("uint8")).save(f"raccord-{SAISON}.webp", quality=85)
 if rapport > SEUIL:
     raise SystemExit("Couture visible")

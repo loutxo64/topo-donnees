@@ -31,4 +31,5 @@ Les données trop lourdes pour GitHub Pages vont dans le stockage Cloudflare R2 
 
 - `fiches.py` écrit `fiches.json` : les 34 massifs et les 153 secteurs d'environ 18 km, tirés des contours officiels de Météo-France (15/02/2024, Licence Ouverte 2.0) et du relief de Mapterhorn. Rien n'est rempli à la main, sauf les accents des noms.
 - `peinture/gouache.py` peint un secteur. Le résultat ne dépend pas du carré peint : deux voisins se touchent sans couture, ce que `peinture/raccord.py` mesure.
-- L'automatisme « Peinture » les lance en parallèle. Il ne dépose encore rien.
+- `peinture/publier.py` ajoute les vues de loin et le sommaire (version et poids de chaque secteur), puis dépose le tout.
+- L'automatisme « Peinture » les enchaîne, à la demande.

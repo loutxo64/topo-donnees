@@ -1,40 +1,39 @@
 name: Peinture
 
-# Peint des secteurs sur les machines gratuites de GitHub. Ne dépose rien encore : c'est l'essai des raccords.
+# Peint des secteurs sur les machines gratuites de GitHub, vérifie leurs raccords, puis les dépose dans R2.
 on:
   workflow_dispatch:
     inputs:
-      secteurs:
-        description: 'Secteurs de fiches.json, séparés par des espaces'
-        default: '848-589 848-590 849-590'
-      saisons:
-        description: 'Saisons, séparées par des espaces'
-        default: 'automne'
-  push:
-    branches: [main]
-    paths: ['peinture/**', '.github/workflows/peinture.yml']
+      zones:
+        description: 'Secteurs de fiches.json, ou massifs pour leur cœur fin, séparés par des espaces. « tout » pour tout peindre'
+        required: true
+      peintures:
+        description: 'Peintures, séparées par des espaces'
+        default: 'ete automne printemps hiver-blanc hiver-nu'
+      deposer:
+        description: 'Déposer dans R2'
+        type: boolean
+        default: true
 
 permissions:
   contents: read
 
-concurrency:
-  group: peinture
-  cancel-in-progress: false
-
 env:
-  SECTEURS: ${{ inputs.secteurs || '848-589 848-590 849-590' }}
-  SAISONS: ${{ inputs.saisons || 'automne' }}
+  ZONES: ${{ inputs.zones }}
+  PEINTURES: ${{ inputs.peintures }}
 
 jobs:
   liste:
     runs-on: ubuntu-latest
     outputs:
-      secteurs: ${{ steps.liste.outputs.secteurs }}
+      zones: ${{ steps.liste.outputs.zones }}
     steps:
       - uses: actions/checkout@v7
-      - run: pip install --quiet numpy pillow && python -m unittest test_fiches
+      - run: pip install --quiet boto3 numpy pillow && python -m unittest test_fiches && cd peinture && python -m unittest test_publier
       - id: liste
-        run: echo "secteurs=$(jq -cn '$ENV.SECTEURS | split(" ") | map(select(. != ""))')" >> "$GITHUB_OUTPUT"
+        run: |
+          if [ "$ZONES" = tout ]; then ZONES=$(jq -r '(.secteurs + (.massifs | keys)) | join(" ")' fiches.json); fi
+          echo "zones=$(jq -cn --arg z "$ZONES" '$z | split(" ") | map(select(. != ""))')" >> "$GITHUB_OUTPUT"
 
   peindre:
     needs: liste
@@ -45,7 +44,7 @@ jobs:
       # L'IGN sert tout le monde : pas plus de dix machines à la fois.
       max-parallel: 10
       matrix:
-        secteur: ${{ fromJSON(needs.liste.outputs.secteurs) }}
+        zone: ${{ fromJSON(needs.liste.outputs.zones) }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v6
@@ -53,22 +52,26 @@ jobs:
           python-version: '3.13'
       - run: pip install --quiet -r peinture/requirements.txt
       - run: |
-          for saison in $SAISONS; do
-            /usr/bin/time -f "%E, %M Ko" python peinture/gouache.py "$SECTEUR" "$saison"
+          for peinture in $PEINTURES; do
+            /usr/bin/time -f "%E, %M Ko" python peinture/gouache.py "$ZONE" "$peinture"
           done
         env:
-          SECTEUR: ${{ matrix.secteur }}
+          ZONE: ${{ matrix.zone }}
       - uses: actions/upload-artifact@v5
         with:
-          name: tuiles-${{ matrix.secteur }}
+          name: tuiles-${{ matrix.zone }}
           path: tuiles
           retention-days: 3
           compression-level: 0
 
-  raccords:
+  deposer:
     needs: peindre
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 60
+    # Un seul dépôt à la fois, tous automatismes confondus : c'est ce qui rend les verrous sûrs.
+    concurrency:
+      group: depot
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v6
@@ -76,11 +79,13 @@ jobs:
           pattern: tuiles-*
           path: tuiles
           merge-multiple: true
-      - run: pip install --quiet numpy pillow
-      - run: for saison in $SAISONS; do python peinture/raccord.py "$saison"; done
-      - uses: actions/upload-artifact@v5
-        if: always()
-        with:
-          name: raccords
-          path: raccord-*.webp
-          retention-days: 3
+      - run: pip install --quiet boto3 numpy pillow
+      - run: |
+          for peinture in $PEINTURES; do
+            if [ -d "tuiles/$peinture/15" ]; then python peinture/raccord.py "$peinture"; fi
+          done
+      - if: inputs.deposer
+        run: python peinture/publier.py
+        env:
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}

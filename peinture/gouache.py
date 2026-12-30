@@ -1,7 +1,7 @@
 """Peint un secteur à la gouache pour une saison. Les secteurs voisins se touchent sans couture.
 
-Usage, depuis un dossier de travail : python <dépôt>/peinture/gouache.py <secteur> <saison>
-Secteur : un nom de fiches.json, comme 816-602. Peintures : printemps, ete, automne, et deux hivers, hiver-blanc et hiver-nu.
+Usage, depuis un dossier de travail : python <dépôt>/peinture/gouache.py <secteur ou massif> <peinture>
+Secteur : un nom de fiches.json, comme 816-602. Massif : ossau, pour peindre son cœur plus finement. Peintures : printemps, ete, automne, et deux hivers, hiver-blanc et hiver-nu.
 Demande numpy, pillow, opencv, requests, mapbox-vector-tile et gcc.
 
 Sans couture, parce que rien ne dépend du carré peint : le hasard est tiré par endroit du monde et non par image,
@@ -37,18 +37,23 @@ SAISON = PEINTURE.split("-")[0]
 FICHES = json.load(open(f"{ICI}/../fiches.json", encoding="utf-8"))
 CIBLE = {tuple(map(int, secteur.split("-"))) for secteur in FICHES["secteurs"]}
 TUILES_PAR_SECTEUR = 10
-sx0, sy0 = (int(v) * TUILES_PAR_SECTEUR for v in SECTEUR.split("-"))
-# FINESSE=1 : 1,7 m par pixel, zoom 15. FINESSE=2 : 0,9 m, zoom 16, pour le cœur d'un massif.
-FINESSE = int(os.environ.get("FINESSE", 1))
-# EXTRAIT=8174,6028,8176,6030 : un carré plus petit, pour un cœur ou pour régler le rendu.
-INTERIEUR = [int(v) for v in os.environ["EXTRAIT"].split(",")] if "EXTRAIT" in os.environ else [sx0, sy0, sx0 + 9, sy0 + 9]
+# Un secteur est peint à 1,7 m par pixel, zoom 15. Le cœur d'un massif l'est à 0,9 m, zoom 16, pour les ordinateurs.
+COEUR = SECTEUR in FICHES["massifs"]
+FINESSE = 2 if COEUR else 1
+if COEUR:
+    INTERIEUR = FICHES["massifs"][SECTEUR]["coeur"]
+elif "EXTRAIT" in os.environ:  # un petit carré, pour régler le rendu : EXTRAIT=8174,6028,8176,6030
+    INTERIEUR = [int(v) for v in os.environ["EXTRAIT"].split(",")]
+else:
+    x0, y0 = (int(v) * TUILES_PAR_SECTEUR for v in SECTEUR.split("-"))
+    INTERIEUR = [x0, y0, x0 + TUILES_PAR_SECTEUR - 1, y0 + TUILES_PAR_SECTEUR - 1]
 # Seuils communs à toute une chaîne : deux carrés voisins doivent s'accorder.
 # « haut » règle l'étage de l'herbe et de la roche : 2 883 m pour l'Ossau et 4 050 m pour le Pelvoux, où il a été choisi à l'œil.
 CHAINE = {
     "pyrenees": dict(haut=2883, printemps=1900, ete=3000, automne=2500),
     "alpes": dict(haut=4050, printemps=2200, ete=3050, automne=2700),
     # Entre les deux, à 4 degrés de longitude est, il n'y a rien à peindre.
-}["pyrenees" if sx0 < 8370 else "alpes"]
+}["pyrenees" if INTERIEUR[0] < 8370 else "alpes"]
 LIMITE, HAUT = {"hiver-blanc": -5000, "hiver-nu": 9000}.get(PEINTURE) or CHAINE[SAISON], CHAINE["haut"]
 Z = 14
 PAS = 512 * FINESSE  # pixels de calcul par tuile ; la peinture est faite au double
