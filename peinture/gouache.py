@@ -17,6 +17,7 @@ import io
 import json
 import math
 import os
+import random
 import subprocess
 import sys
 import threading
@@ -79,17 +80,23 @@ def garde(nom, url, **params):
     """Chaque fichier n'est demandé qu'une fois : les saisons et les carrés voisins partagent les mêmes données."""
     chemin = f"{DONNEES}/{nom}"
     if not os.path.exists(chemin):
-        for essai in range(6):
-            time.sleep(essai * 5)
+        refus = []
+        for essai in range(12):
+            # L'IGN répond parfois mal pendant quelques minutes : on insiste, de plus en plus lentement.
+            time.sleep(min(60, essai * 10) * random.uniform(0.7, 1.3))
             try:
                 reponse = session.get(url, params=params, timeout=120)
-            except requests.RequestException:
+            except requests.RequestException as erreur:
+                refus.append(type(erreur).__name__)
                 continue
-            # L'IGN annonce parfois une panne dans une page XML au code 200 : la garder ferait un trou dans le relief.
+            # Une panne arrive aussi dans une page XML au code 200 : la garder ferait un trou dans le relief.
             if reponse.status_code == 404 or reponse.status_code == 200 and not reponse.content.startswith(b"<"):
                 break
+            refus.append(f"{reponse.status_code} {reponse.content[:120]}")
         else:
-            raise SystemExit(f"Source indisponible : {url} {params.get('BBOX', '')}")
+            raise SystemExit(f"Source indisponible : {url} {params.get('BBOX', '')} {refus[-1]}")
+        if refus:
+            print(f"{nom} : obtenu après {len(refus)} refus, dont {refus[-1]}", flush=True)
         provisoire = f"{chemin}.{os.getpid()}.{threading.get_ident()}"
         with open(provisoire, "wb") as fichier:
             fichier.write(reponse.content if reponse.status_code == 200 else b"")
