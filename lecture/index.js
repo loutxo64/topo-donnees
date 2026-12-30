@@ -22,8 +22,8 @@ export default {
     const key = keyOf(url.pathname)
     if (!key) return refuse(404)
 
-    // Sans les paramètres : « ?x=1 », « ?x=2 » ne doivent pas contourner la copie gardée par Cloudflare.
-    const address = new Request(url.origin + url.pathname)
+    // Avec les paramètres : l'appli y met la version, pour ne pas recevoir la copie d'une tuile remplacée depuis.
+    const address = new Request(url)
     let response = await caches.default.match(address)
     if (!response) {
       const object = await env.DONNEES.get(key)
