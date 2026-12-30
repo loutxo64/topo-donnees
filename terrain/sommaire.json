@@ -1,0 +1,40 @@
+{
+ "ossau": {
+  "date": "2026-12-30T14:49:34Z",
+  "fichiers": {
+   "cotations-osm": "c09ce70a",
+   "ign": "aeedcd04",
+   "insee": "a4a00943",
+   "itineraires-c2c": "843070ae",
+   "itineraires-cd64": "65ab3715",
+   "itineraires-ecrins": "6b4ab4ba",
+   "itineraires-ign": "393329e2",
+   "itineraires-osm": "6b4ab4ba",
+   "itineraires-topo": "621eabde",
+   "lieux": "5a61c343",
+   "nature": "6d5547be",
+   "refuges": "a4610e72",
+   "treks-ign": "d41617c1",
+   "treks-osm": "f247374c"
+  }
+ },
+ "pelvoux": {
+  "date": "2026-12-30T14:49:34Z",
+  "fichiers": {
+   "cotations-osm": "ef4f01b8",
+   "ign": "7bb338d7",
+   "insee": "dae5c981",
+   "itineraires-c2c": "3be05771",
+   "itineraires-cd64": "6b4ab4ba",
+   "itineraires-ecrins": "b4163297",
+   "itineraires-ign": "3d49a7ec",
+   "itineraires-osm": "cc2146df",
+   "itineraires-topo": "08269d2d",
+   "lieux": "68163275",
+   "nature": "2ff02ee2",
+   "refuges": "6620ae03",
+   "treks-ign": "ac329817",
+   "treks-osm": "0fc1f984"
+  }
+ }
+}

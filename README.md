@@ -33,3 +33,8 @@ Les données trop lourdes pour GitHub Pages vont dans le stockage Cloudflare R2 
 - `peinture/gouache.py` peint un secteur. Le résultat ne dépend pas du carré peint : deux voisins se touchent sans couture, ce que `peinture/raccord.py` mesure.
 - `peinture/publier.py` ajoute les vues de loin et le sommaire (version et poids de chaque secteur), puis dépose le tout.
 - L'automatisme « Peinture » les enchaîne, à la demande.
+- `neige_peinte.py` prépare chaque soir la neige à peindre sur la gouache d'hiver : dernière mesure sûre de Sentinel-2, estimation par altitude sous les nuages. Ce n'est pas une mesure à lire le long d'un tracé.
+
+## Données de terrain
+
+`terrain/<massif>/` contient les refuges, l'eau, la nature, les itinéraires et les treks que l'appli lit. Chaque fichier garde la licence de sa source : [Refuges.info](https://www.refuges.info) (CC BY-SA 2.0), [Camptocamp](https://www.camptocamp.org) (CC BY-SA 3.0), [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL), IGN, Insee, parc national des Écrins et département des Pyrénées-Atlantiques (Licence Ouverte), [GBIF](https://www.gbif.org). `terrain.py` en écrit le sommaire, puis l'automatisme « Terrain » les dépose.

@@ -5,6 +5,7 @@ Usage : CDSE_S3_KEY=... CDSE_S3_SECRET=... python neige_peinte.py <dossier à d�
 pour chaque point, la dernière mesure sûre des derniers jours ; sous les nuages, une estimation selon l'altitude et les alentours.
 
 Écrit neige/peinte/<zoom>/<x>/<y>.png, tuiles de 512 points où le gris donne la part de neige, et neige/peinte.json.
+neige/typique/ a la même forme, pour montrer un hiver imaginé quand le satellite n'en montre pas.
 """
 import io
 import json
@@ -25,6 +26,9 @@ PALIER = 100  # mètres
 MAILLE = 32  # points par maille, environ 900 m, pour les estimations
 PORTEE = 14  # mailles, environ 12 km : l'enneigement d'un versant ressemble à celui des vallées voisines
 FICHE = "neige/peinte.json"
+VERSION = 2  # à augmenter quand le calcul change : tout est refait même sans nouvelle image
+# Hiver choisi en plein été, ou neige du satellite absente : limite imaginée, celle des premières gouaches.
+LIMITE = {"pyrenees": 1200, "alpes": 1300}
 
 
 def tuiles_de(secteurs):
@@ -99,7 +103,7 @@ def assembler(passages, altitudes):
     return (None if estimee is None else np.where(vu, part, estimee)), vu, jours
 
 
-def decouper(dossier, part, origine, gardees):
+def decouper(dossier, part, origine, gardees, nom="peinte"):
     """Écrit les tuiles du zoom 11, puis les zooms plus lointains, à partir d'une grande grille."""
     x0, y0 = origine
     niveau = {}
@@ -107,7 +111,7 @@ def decouper(dossier, part, origine, gardees):
         niveau[x, y] = part[(y - y0) * COTE : (y - y0 + 1) * COTE, (x - x0) * COTE : (x - x0 + 1) * COTE]
     for zoom in range(ZOOM, LOIN - 1, -1):
         for (x, y), tuile in niveau.items():
-            chemin = f"{dossier}/neige/peinte/{zoom}/{x}"
+            chemin = f"{dossier}/neige/{nom}/{zoom}/{x}"
             os.makedirs(chemin, exist_ok=True)
             Image.fromarray((tuile * 255).round().astype("uint8")).save(f"{chemin}/{y}.png", optimize=True)
         parents = {}
@@ -172,7 +176,7 @@ def main():
             fiche[chaine] = en_ligne.get(chaine)
             continue
         dernier = max(produit["Name"] for _, produits in jours for produit in produits)
-        if en_ligne.get(chaine, {}).get("dernier") == dernier:
+        if (en_ligne.get(chaine, {}).get("dernier"), en_ligne.get(chaine, {}).get("version")) == (dernier, VERSION):
             print(f"{chaine} : rien de nouveau")
             fiche[chaine] = en_ligne[chaine]
             continue
@@ -214,7 +218,8 @@ def main():
             fiche[chaine] = en_ligne.get(chaine)
             continue
         decouper(dossier, part, (x0, y0), gardees)
-        fiche[chaine] = {"du": min(utiles), "au": max(utiles), "vu": round(float(vu[cible].mean()), 2), "dernier": dernier}
+        decouper(dossier, np.clip((altitudes - LIMITE[chaine] + 160) / 420, 0, 1), (x0, y0), gardees, "typique")
+        fiche[chaine] = {"du": min(utiles), "au": max(utiles), "vu": round(float(vu[cible].mean()), 2), "dernier": dernier, "version": VERSION}
         print(f"{chaine} : {fiche[chaine]}, neige sur {part[cible].mean():.0%} du terrain")
     os.makedirs(f"{dossier}/neige", exist_ok=True)
     with open(f"{dossier}/{FICHE}", "w", encoding="utf-8") as fichier:
