@@ -104,6 +104,33 @@ def secteurs(contour):
     return {f"{x0 + i}-{y0 + j}": float(parts[j, i]) for j in range(parts.shape[0]) for i in range(parts.shape[1]) if parts[j, i] > 0}
 
 
+def recule(point, contour, marge=1000):
+    """Endroit le plus proche de ce point à `marge` mètres au moins à l'intérieur du contour.
+
+    Le point culminant est souvent sur la frontière du massif : la carte y montrerait le nom du voisin.
+    """
+    lon0, lat0 = point
+    metres = lambda p: ((p[0] - lon0) * 111195 * math.cos(math.radians(lat0)), (p[1] - lat0) * 111195)
+    bouts = np.array([metres(p) for p in contour])
+    a, d = bouts, np.roll(bouts, -1, axis=0) - bouts
+    x, y = np.meshgrid(np.arange(-12000, 12001, 250), np.arange(-12000, 12001, 250))
+    grille = np.stack([x.ravel(), y.ravel()], axis=1).astype(float)
+    grille = grille[np.argsort(np.hypot(*grille.T), kind="stable")]
+    vers = grille[:, None] - a[None]
+    part = np.clip((vers * d).sum(-1) / np.maximum((d * d).sum(-1), 1e-9), 0, 1)
+    bord = np.hypot(*np.moveaxis(vers - part[..., None] * d, -1, 0)).min(axis=1)
+    b = a + d
+    coupe = (a[:, 1] > grille[:, None, 1]) != (b[:, 1] > grille[:, None, 1])
+    with np.errstate(divide="ignore", invalid="ignore"):
+        gauche = grille[:, None, 0] < d[:, 0] * (grille[:, None, 1] - a[:, 1]) / d[:, 1] + a[:, 0]
+    dedans = (coupe & gauche).sum(axis=1) % 2 == 1
+    choix = np.flatnonzero(dedans & (bord >= marge))
+    if not len(choix):
+        raise SystemExit(f"Massif trop étroit autour de {point}")
+    dx, dy = grille[choix[0]]
+    return [round(float(lon0 + dx / 111195 / math.cos(math.radians(lat0))), 4), round(float(lat0 + dy / 111195), 4)]
+
+
 def ecrire(dossier):
     with open(SOURCE, encoding="utf-8") as fichier:
         objets = [o for o in json.load(fichier)["features"] if o["properties"]["code"] not in CORSE]
@@ -120,7 +147,7 @@ def ecrire(dossier):
         x, y = map(int, tuile(*centre))
         longitudes, latitudes = zip(*contour)
         fiches[cle] = {
-            "nom": nom, "avalanche": numero, "chaine": "pyrenees" if numero >= 64 else "alpes", "centre": centre,
+            "nom": nom, "avalanche": numero, "chaine": "pyrenees" if numero >= 64 else "alpes", "centre": recule(centre, contour),
             "cadre": [min(longitudes), min(latitudes), max(longitudes), max(latitudes)], "coeur": [x - 2, y - 2, x + 2, y + 2],
             "altitudeMeteo": int(round(np.percentile(terrain, 85) / 100) * 100), "sommets": int(round(haut / 100) * 100), "contour": contour,
         }

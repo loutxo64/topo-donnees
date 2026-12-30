@@ -24,6 +24,8 @@ class Fiches(unittest.TestCase):
             self.assertLess(manque, 0.01, cle)
             x, y = fiches.tuile(*massif["centre"])
             self.assertIn(f"{int(x) // fiches.COTE}-{int(y) // fiches.COTE}", massif["secteurs"], cle)
+            # Déjà en retrait du bord : l'appli y affiche bien ce massif, et non son voisin.
+            self.assertEqual(fiches.recule(massif["centre"], massif["contour"], 900), massif["centre"], cle)
 
     def test_position_et_tuile_sont_inverses(self):
         longitude, latitude = fiches.position(*fiches.tuile(-0.4381, 42.8431))
