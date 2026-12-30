@@ -25,6 +25,7 @@ export default {
     // Avec les paramètres : l'appli y met la version, pour ne pas recevoir la copie d'une tuile remplacée depuis.
     const address = new Request(url)
     let response = await caches.default.match(address)
+    let packed = false
     if (!response) {
       const object = await env.DONNEES.get(key)
       if (!object) {
@@ -34,14 +35,16 @@ export default {
         const headers = new Headers(HEADERS)
         object.writeHttpMetadata(headers)
         headers.set('etag', object.httpEtag)
-        response = new Response(object.body, { headers })
+        // Rangé déjà compressé (données de terrain) : à transmettre tel quel, sans passer par la copie locale, qui le recompresserait.
+        packed = object.httpMetadata?.contentEncoding === 'gzip'
+        response = new Response(object.body, { headers, ...(packed && { encodeBody: 'manual' }) })
       }
-      context.waitUntil(caches.default.put(address, response.clone()))
+      if (!packed) context.waitUntil(caches.default.put(address, response.clone()))
     }
     const etag = response.headers.get('etag')
     if (etag && request.headers.get('if-none-match')?.includes(etag.replace(/^W\//, ''))) {
       return new Response(null, { status: 304, headers: response.headers })
     }
-    return request.method === 'HEAD' ? new Response(null, response) : response
+    return request.method === 'HEAD' ? new Response(null, { status: response.status, headers: response.headers }) : response
   },
 }

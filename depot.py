@@ -4,6 +4,7 @@ Usage : python depot.py <dossier> [préfixe]
 Cloudflare n'a pas de plafond pour R2 : les verrous sont ici. Tout dépôt passe par ce script, un seul à la fois
 (groupe `depot` des automatismes), et rien ne s'ajoute à la main. Part gratuite par mois : 10 Go et 1 million d'écritures.
 """
+import gzip
 import hashlib
 import json
 import mimetypes
@@ -48,6 +49,17 @@ def prevoir(existants, nouveaux, ecritures):
     return envois, place, total
 
 
+def contenu(chemin, cle):
+    """Octets à ranger. Les données de terrain pèsent cinq fois moins une fois compressées ; le navigateur les ouvre tout seul."""
+    with open(chemin, "rb") as fichier:
+        octets = fichier.read()
+    return gzip.compress(octets, 9, mtime=0) if compresse(cle) else octets
+
+
+def compresse(cle):
+    return cle.startswith("terrain/") and cle.endswith(".json")
+
+
 def lire_dossier(dossier, prefixe=""):
     fiches, chemins = {}, {}
     for racine, _, noms in os.walk(dossier):
@@ -56,8 +68,8 @@ def lire_dossier(dossier, prefixe=""):
             cle = "/".join(filter(None, (prefixe.strip("/"), os.path.relpath(chemin, dossier).replace(os.sep, "/"))))
             if cle.startswith("_"):
                 raise Refus(f"Refusé : {cle}, les noms en _ sont réservés.")
-            with open(chemin, "rb") as fichier:
-                fiches[cle] = (os.path.getsize(chemin), hashlib.md5(fichier.read()).hexdigest())
+            octets = contenu(chemin, cle)
+            fiches[cle] = (len(octets), hashlib.md5(octets).hexdigest())
             chemins[cle] = chemin
     return fiches, chemins
 
@@ -97,8 +109,10 @@ def deposer(dossier, prefixe="", r2=None):
         r2.put_object(Bucket=STOCKAGE, Key=nom_du_compte(), Body=json.dumps({"ecritures": total}).encode(), ContentType="application/json")
 
     def envoyer(cle):
-        with open(chemins[cle], "rb") as fichier:
-            r2.put_object(Bucket=STOCKAGE, Key=cle, Body=fichier.read(), ContentType=mimetypes.guess_type(cle)[0] or "application/octet-stream", CacheControl=duree(cle))
+        r2.put_object(
+            Bucket=STOCKAGE, Key=cle, Body=contenu(chemins[cle], cle), ContentType=mimetypes.guess_type(cle)[0] or "application/octet-stream", CacheControl=duree(cle),
+            **({"ContentEncoding": "gzip"} if compresse(cle) else {}),
+        )
 
     # Le sommaire annonce les autres fichiers : il part en dernier.
     envois.sort(key=lambda cle: cle.endswith("sommaire.json"))

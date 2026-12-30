@@ -1,3 +1,4 @@
+import gzip
 import io
 import os
 import tempfile
@@ -62,6 +63,14 @@ class Depot(unittest.TestCase):
         with self.assertRaises(depot.Refus):
             depot.deposer(self.dossier(a="1"), r2=r2)
         self.assertEqual(r2.ordre, [])
+
+    def test_le_terrain_part_compresse(self):
+        r2 = FauxR2()
+        dossier = self.dossier(ossau__nature="[1, 2, 3]")
+        depot.deposer(dossier, "terrain", r2)
+        self.assertEqual(gzip.decompress(r2.objets["terrain/ossau/nature.json"]), b"[1, 2, 3]")
+        # Même contenu, même empreinte : rien ne repart.
+        self.assertEqual(depot.deposer(dossier, "terrain", r2), [])
 
     def test_durees(self):
         self.assertIn("immutable", depot.duree("massifs/ossau/20261230/nature.json"))
