@@ -1,7 +1,7 @@
 """Peint un secteur à la gouache pour une saison. Les secteurs voisins se touchent sans couture.
 
 Usage, depuis un dossier de travail : python <dépôt>/peinture/gouache.py <secteur> <saison>
-Secteur : un nom de fiches.json, comme 816-602. Saisons : hiver, printemps, ete, automne.
+Secteur : un nom de fiches.json, comme 816-602. Peintures : printemps, ete, automne, et deux hivers, hiver-blanc et hiver-nu.
 Demande numpy, pillow, opencv, requests, mapbox-vector-tile et gcc.
 
 Sans couture, parce que rien ne dépend du carré peint : le hasard est tiré par endroit du monde et non par image,
@@ -9,7 +9,8 @@ les seuils sont ceux de la chaîne de montagnes, et chaque carré est peint avec
 
 Sources, toutes en Licence Ouverte de l'IGN : relief LiDAR HD, BD Forêt V2 (essences), Plan IGN (lacs, glaciers).
 Hors de France, où l'IGN n'a pas de relief, celui de Mapterhorn prend le relais.
-La neige est une limite typique, donc imaginée.
+L'hiver est peint deux fois, tout enneigé puis sans neige : l'appli les mêle selon la neige que voit le satellite.
+Au printemps et à l'automne, la neige est une limite typique, donc imaginée.
 """
 import ctypes
 import gc
@@ -31,7 +32,8 @@ import requests
 from PIL import Image
 
 ICI = os.path.dirname(os.path.abspath(__file__))
-SECTEUR, SAISON = sys.argv[1], sys.argv[2]
+SECTEUR, PEINTURE = sys.argv[1], sys.argv[2]
+SAISON = PEINTURE.split("-")[0]
 FICHES = json.load(open(f"{ICI}/../fiches.json", encoding="utf-8"))
 CIBLE = {tuple(map(int, secteur.split("-"))) for secteur in FICHES["secteurs"]}
 TUILES_PAR_SECTEUR = 10
@@ -43,11 +45,11 @@ INTERIEUR = [int(v) for v in os.environ["EXTRAIT"].split(",")] if "EXTRAIT" in o
 # Seuils communs à toute une chaîne : deux carrés voisins doivent s'accorder.
 # « haut » règle l'étage de l'herbe et de la roche : 2 883 m pour l'Ossau et 4 050 m pour le Pelvoux, où il a été choisi à l'œil.
 CHAINE = {
-    "pyrenees": dict(haut=2883, hiver=1200, printemps=1900, ete=3000, automne=2500),
-    "alpes": dict(haut=4050, hiver=1300, printemps=2200, ete=3050, automne=2700),
+    "pyrenees": dict(haut=2883, printemps=1900, ete=3000, automne=2500),
+    "alpes": dict(haut=4050, printemps=2200, ete=3050, automne=2700),
     # Entre les deux, à 4 degrés de longitude est, il n'y a rien à peindre.
 }["pyrenees" if sx0 < 8370 else "alpes"]
-LIMITE, HAUT = CHAINE[SAISON], CHAINE["haut"]
+LIMITE, HAUT = {"hiver-blanc": -5000, "hiver-nu": 9000}.get(PEINTURE) or CHAINE[SAISON], CHAINE["haut"]
 Z = 14
 PAS = 512 * FINESSE  # pixels de calcul par tuile ; la peinture est faite au double
 K = PAS / 307.2  # les réglages en pixels ont été choisis sur une grille de 3072
@@ -90,7 +92,7 @@ def garde(nom, url, **params):
                 refus.append(type(erreur).__name__)
                 continue
             # Une panne arrive aussi dans une page XML au code 200 : la garder ferait un trou dans le relief.
-            if reponse.status_code == 404 or reponse.status_code == 200 and not reponse.content.startswith(b"<"):
+            if reponse.status_code == 404 or reponse.status_code == 200 and "xml" not in reponse.headers.get("content-type", ""):
                 break
             refus.append(f"{reponse.status_code} {reponse.content[:120]}")
         else:
@@ -503,11 +505,11 @@ for zoom in (16,) if FINESSE == 2 else (15, 14) if "EXTRAIT" in os.environ else 
     alpha = cv2.resize(bords, (taille, taille), interpolation=cv2.INTER_LINEAR).round().astype("uint8")
     px, py = (int(v * 2 ** (zoom - Z)) for v in INTERIEUR[:2])
     for i in range(taille // 512):
-        os.makedirs(f"tuiles/{SAISON}/{zoom}/{px + i}", exist_ok=True)
+        os.makedirs(f"tuiles/{PEINTURE}/{zoom}/{px + i}", exist_ok=True)
         for j in range(taille // 512):
             carre = slice(j * 512, (j + 1) * 512), slice(i * 512, (i + 1) * 512)
             tuile = niveau[carre] if alpha[carre].min() == 255 else np.dstack([niveau[carre], alpha[carre]])
-            chemin = f"tuiles/{SAISON}/{zoom}/{px + i}/{py + j}.webp"
+            chemin = f"tuiles/{PEINTURE}/{zoom}/{px + i}/{py + j}.webp"
             Image.fromarray(tuile).save(chemin, quality=74, method=5)
             poids, nombre = poids + os.path.getsize(chemin), nombre + 1
-print(f"{SECTEUR}-{SAISON}, finesse {FINESSE} : {nombre} tuiles, {poids / 1e6:.1f} Mo")
+print(f"{SECTEUR}-{PEINTURE}, finesse {FINESSE} : {nombre} tuiles, {poids / 1e6:.1f} Mo")
