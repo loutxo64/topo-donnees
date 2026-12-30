@@ -18,6 +18,9 @@ ADRESSE = "https://public-api.meteofrance.fr/public/DPBRA/v1/massif/BRA?id-massi
 
 JETON = "https://portail-api.meteofrance.fr/token"
 
+# Le contour de l'Andorre existe encore chez Météo-France, mais plus son bulletin (réponse 404 le 30/12/2026).
+SANS_BULLETIN = {"andorre"}
+
 
 def entier(valeur):
     """Null si la valeur manque ; -1 veut dire « sans objet » chez Météo-France."""
@@ -158,9 +161,14 @@ def telecharger(numero, cle, entete):
         time.sleep(10)
 
 
-def main():
+def numeros():
+    """Numéro du bulletin de chaque massif qui en a un."""
     with open("fiches.json", encoding="utf-8") as fichier:
-        massifs = {nom: fiche["avalanche"] for nom, fiche in json.load(fichier)["massifs"].items()}
+        return {nom: fiche["avalanche"] for nom, fiche in json.load(fichier)["massifs"].items() if nom not in SANS_BULLETIN}
+
+
+def main():
+    massifs = numeros()
     if 6 <= time.gmtime().tm_mon <= 10:
         print("Hors saison : Météo-France publie le bulletin de novembre à mai")
         return
