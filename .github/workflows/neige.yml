@@ -1,0 +1,37 @@
+name: Neige peinte
+
+# La neige que l'appli peint sur la gouache d'hiver, préparée une fois par jour et déposée dans R2.
+on:
+  schedule:
+    # L'image du jour paraît dans l'après-midi. L'été aussi : la peinture d'hiver peut se choisir toute l'année.
+    - cron: '50 18 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: depot
+  cancel-in-progress: false
+
+jobs:
+  preparer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - uses: actions/cache@v5
+        with:
+          path: relief
+          key: relief-${{ hashFiles('fiches.json') }}
+      - run: pip install --quiet boto3 numpy pillow rasterio
+      - run: python -m unittest test_neige_peinte test_depot
+      - run: python neige_peinte.py depot
+        env:
+          CDSE_S3_KEY: ${{ secrets.CDSE_S3_KEY }}
+          CDSE_S3_SECRET: ${{ secrets.CDSE_S3_SECRET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
