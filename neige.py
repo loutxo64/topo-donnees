@@ -14,6 +14,7 @@ import re
 import time
 import urllib.parse
 import urllib.request
+from functools import lru_cache
 
 import boto3
 import numpy as np
@@ -31,6 +32,7 @@ JOURS = 25
 # Un passage compte s'il montre au moins ce tiers du massif : le plus récent l'emporte, jamais un mélange de dates.
 VISIBLE = 0.3
 METRES = 20
+MARGE = 0.012  # degrés autour du contour : les sommets de frontière tombent parfois juste dehors
 HORS_IMAGE = 255
 NOM = re.compile(r"CLMS_WSI_FSC_020m_T(\w{5})_(\d{4})(\d\d)(\d\d)T\d{6}_S2\w_V(\d+)")
 
@@ -74,12 +76,14 @@ def lire_couche(contenu, zone):
     return grille
 
 
-def telecharger(s3, produit, sorte):
-    dossier = produit["S3Path"].removeprefix("/eodata/")
+@lru_cache(maxsize=24)
+def telecharger(s3, chemin, sorte):
+    """Une image couvre plusieurs massifs voisins : elle ne se demande qu'une fois."""
+    dossier = chemin.removeprefix("/eodata/")
     cles = [objet["Key"] for objet in s3.list_objects_v2(Bucket="eodata", Prefix=f"{dossier}/").get("Contents", [])]
     cle = next((c for c in cles if c.endswith(f"_{sorte}.tif")), None)
     if cle is None:
-        raise RuntimeError(f"{produit['Name']} : couche {sorte} absente")
+        raise RuntimeError(f"{chemin} : couche {sorte} absente")
     return s3.get_object(Bucket="eodata", Key=cle)["Body"].read()
 
 
@@ -126,7 +130,7 @@ def publier(nom, zone, s3):
         return
 
     def lire_jour(produits):
-        return assembler([(lire_couche(telecharger(s3, p, "FSCOG"), zone), lire_couche(telecharger(s3, p, "FSCOG-QA"), zone)) for p in produits])
+        return assembler([(lire_couche(telecharger(s3, p["S3Path"], "FSCOG"), zone), lire_couche(telecharger(s3, p["S3Path"], "FSCOG-QA"), zone)) for p in produits])
 
     part, date, neige, qualite = choisir(jours, lire_jour)
     if part == 0:
@@ -141,14 +145,14 @@ def publier(nom, zone, s3):
 
 
 def main():
-    with open("massifs.json", encoding="utf-8") as fichier:
-        massifs = json.load(fichier)
+    with open("fiches.json", encoding="utf-8") as fichier:
+        massifs = {nom: [round(bord + marge, 3) for bord, marge in zip(fiche["cadre"], (-MARGE, -MARGE, MARGE, MARGE))] for nom, fiche in json.load(fichier)["massifs"].items()}
     cle, secret = (os.environ.get(nom, "").strip() for nom in ("CDSE_S3_KEY", "CDSE_S3_SECRET"))
     s3 = boto3.client("s3", endpoint_url="https://eodata.dataspace.copernicus.eu", aws_access_key_id=cle or "absente", aws_secret_access_key=secret or "absente", region_name="default")
     echecs = []
-    for nom, fiche in massifs.items():
+    for nom, zone in massifs.items():
         try:
-            publier(nom, fiche["zone"], s3)
+            publier(nom, zone, s3)
         except ClientError as erreur:
             # Le code seul : le journal de ce dépôt est public.
             echecs.append(f"{nom} : Copernicus refuse ({erreur.response['Error'].get('Code')})")

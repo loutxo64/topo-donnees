@@ -159,8 +159,8 @@ def telecharger(numero, cle, entete):
 
 
 def main():
-    with open("massifs.json", encoding="utf-8") as fichier:
-        massifs = {nom: fiche["avalanche"] for nom, fiche in json.load(fichier).items()}
+    with open("fiches.json", encoding="utf-8") as fichier:
+        massifs = {nom: fiche["avalanche"] for nom, fiche in json.load(fichier)["massifs"].items()}
     if 6 <= time.gmtime().tm_mon <= 10:
         print("Hors saison : Météo-France publie le bulletin de novembre à mai")
         return
@@ -171,11 +171,20 @@ def main():
         raise SystemExit("Secret METEOFRANCE_API_KEY absent")
     entete = acces(cle)
     os.makedirs("site/avalanche", exist_ok=True)
+    echecs = []
     for nom, numero in massifs.items():
-        bulletin = lire(telecharger(numero, cle, entete), numero)
+        time.sleep(1.2)  # 60 demandes par minute au plus
+        try:
+            bulletin = lire(telecharger(numero, cle, entete), numero)
+        except (OSError, ValueError, ET.ParseError) as erreur:
+            # Celui d'hier reste en ligne avec sa date : l'appli dit elle-même qu'il est dépassé.
+            echecs.append(f"{nom} : {type(erreur).__name__} {erreur}")
+            continue
         with open(f"site/avalanche/{nom}.json", "w", encoding="utf-8") as fichier:
             json.dump(bulletin, fichier, ensure_ascii=False, indent=1)
         print(f"{nom} : risque {bulletin['risque']['maximum']}, valable jusqu'au {bulletin['valableJusqua']}")
+    if echecs:
+        raise SystemExit("\n".join(echecs))
 
 
 if __name__ == "__main__":

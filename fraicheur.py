@@ -29,8 +29,8 @@ def main():
     maintenant = datetime.now(ZoneInfo("Europe/Paris"))
     # Le matin, on republie toujours : le bulletin a pu être corrigé dans la nuit.
     soir = os.environ.get("EVENEMENT") == "schedule" and maintenant.hour >= 16 and maintenant.month not in range(6, 11)
-    with open("massifs.json", encoding="utf-8") as fichier:
-        validites = [validite(nom) for nom in json.load(fichier)] if soir else []
+    with open("fiches.json", encoding="utf-8") as fichier:
+        validites = [validite(nom) for nom in json.load(fichier)["massifs"]] if soir else []
     publier = not a_jour(validites, maintenant)
     print(f"Bulletins en ligne : {validites or 'non vérifiés'}")
     print(f"publier={str(publier).lower()}")

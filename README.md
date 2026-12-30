@@ -13,7 +13,7 @@ Ces fichiers ne remplacent pas le [bulletin officiel](https://meteofrance.com/me
 
 ## Fonctionnement
 
-- `massifs.json` : numéro du bulletin et zone de chaque massif. En ajouter un, c'est ajouter une ligne.
+- `fiches.json` : les 34 massifs et leur numéro de bulletin, écrits par `fiches.py`.
 - `bulletin.py` lit l'API « Données Publiques BRA » et écrit dans `site/`, publié sur GitHub Pages.
 - `neige.py` cherche les passages dans le catalogue de Copernicus et télécharge les images.
 - Les clés sont rangées dans les secrets `METEOFRANCE_API_KEY`, `CDSE_S3_KEY` et `CDSE_S3_SECRET` du dépôt, jamais dans un fichier.

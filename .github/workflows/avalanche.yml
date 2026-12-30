@@ -33,7 +33,7 @@ jobs:
         with:
           sparse-checkout: |
             /*.py
-            /massifs.json
+            /fiches.json
           sparse-checkout-cone-mode: false
       - id: fraicheur
         run: python3 fraicheur.py
@@ -44,7 +44,7 @@ jobs:
     needs: verifier
     if: needs.verifier.outputs.publier == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     environment:
       name: github-pages
     steps:

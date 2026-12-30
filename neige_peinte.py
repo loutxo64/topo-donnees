@@ -193,7 +193,7 @@ def main():
             couches = []
             for sorte in ("FSCOG", "FSCOG-QA"):
                 grille = np.full(forme, 255, "uint8")
-                with MemoryFile(neige.telecharger(s3, produit, sorte)) as memoire, memoire.open() as source:
+                with MemoryFile(neige.telecharger(s3, produit["S3Path"], sorte)) as memoire, memoire.open() as source:
                     reproject(rasterio.band(source, 1), grille, dst_transform=repere, dst_crs="EPSG:3857", dst_nodata=255, resampling=Resampling.nearest)
                 couches.append(grille)
             return couches
