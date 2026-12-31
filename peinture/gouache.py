@@ -116,7 +116,14 @@ TUILES = [(x, y) for x in range(LUES[0], LUES[2] + 1) for y in range(LUES[1], LU
 
 
 def mapterhorn(z, x, y):
-    image = np.asarray(Image.open(io.BytesIO(garde(f"mapterhorn-{z}-{x}-{y}", f"https://tiles.mapterhorn.com/{z}/{x}/{y}.webp"))).convert("RGB")).astype("float32")
+    brut = garde(f"mapterhorn-{z}-{x}-{y}", f"https://tiles.mapterhorn.com/{z}/{x}/{y}.webp")
+    if not brut and z > 8:
+        # Loin derrière la frontière, le relief fin n'existe pas : on agrandit le quart de la tuile du dessus.
+        large = mapterhorn(z - 1, x // 2, y // 2)
+        moitie = len(large) // 2
+        quart = large[y % 2 * moitie :, x % 2 * moitie :][:moitie, :moitie]
+        return cv2.resize(quart, (2 * moitie, 2 * moitie), interpolation=cv2.INTER_CUBIC)
+    image = np.asarray(Image.open(io.BytesIO(brut)).convert("RGB")).astype("float32")
     return image[..., 0] * 256 + image[..., 1] + image[..., 2] / 256 - 32768
 
 
