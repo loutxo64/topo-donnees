@@ -1,0 +1,10 @@
+{
+  // Lance la publication du bulletin avalanche à l'heure. Voir index.js.
+  "name": "topo-declencheur",
+  "main": "index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  // De 15 h à 18 h 50 l'hiver, une heure de plus l'été : index.js ne garde que 16 h à 18 h 50. Secret à part : GITHUB_TOKEN.
+  "triggers": { "crons": ["5,20,35,50 14-17 * 1-5,11,12 *"] }
+}

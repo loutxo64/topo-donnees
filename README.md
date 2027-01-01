@@ -18,6 +18,7 @@ Ces fichiers ne remplacent pas le [bulletin officiel](https://meteofrance.com/me
 - `neige.py` cherche les passages dans le catalogue de Copernicus et télécharge les images.
 - Les clés sont rangées dans les secrets `METEOFRANCE_API_KEY`, `CDSE_S3_KEY` et `CDSE_S3_SECRET` du dépôt, jamais dans un fichier.
 - `python3 -m unittest test_bulletin test_neige` vérifie la lecture, dont deux vrais bulletins gardés dans `essais/`.
+- `declencheur/` est un petit programme Cloudflare gratuit qui lance la publication du soir toutes les quinze minutes, de 16 h à 18 h 50. `fraicheur.py` arrête les passages inutiles. Sa clé GitHub, limitée à ce dépôt, est rangée chez Cloudflare sous le nom `GITHUB_TOKEN`. Si elle expire, les passages de GitHub prennent le relais, en retard.
 
 ## Stockage R2
 

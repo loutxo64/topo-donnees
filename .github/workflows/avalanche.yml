@@ -3,7 +3,8 @@ name: Publication
 on:
   schedule:
     # Le bulletin paraît vers 16 h, parfois 17 h, de novembre à mai ; celui de la veille expire à 18 h.
-    # GitHub retarde ou saute des passages (le 24/12/2026, ceux de 16 h 40 et 17 h 25) : on en demande beaucoup,
+    # GitHub retarde ou saute des passages, souvent jusqu'à 20 h ou minuit : le programme de declencheur/, chez Cloudflare,
+    # lance donc celui du soir à l'heure. Ceux-ci restent en secours, nombreux,
     # et fraicheur.py arrête ceux qui n'ont rien à faire. Heures en temps universel : une de moins qu'en France l'hiver.
     - cron: '7,22,37,52 15-18 * 1-5,11,12 *'
     # Au matin, en cas de correction.
@@ -11,6 +12,11 @@ on:
     # L'été, la neige seule : l'image du jour paraît dans l'après-midi.
     - cron: '20 17 * 6-10 *'
   workflow_dispatch:
+    inputs:
+      planifie:
+        description: 'Lancé par declencheur/ : ne publier que si le bulletin du soir manque'
+        type: boolean
+        default: false
 
 # Publie sur GitHub Pages sans jamais écrire dans le dépôt.
 permissions:
@@ -38,7 +44,7 @@ jobs:
       - id: fraicheur
         run: python3 fraicheur.py
         env:
-          EVENEMENT: ${{ github.event_name }}
+          EVENEMENT: ${{ inputs.planifie && 'schedule' || github.event_name }}
 
   publier:
     needs: verifier
